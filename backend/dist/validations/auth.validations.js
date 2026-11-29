@@ -1,9 +1,9 @@
 import Joi from "joi";
-import { VALIDAR_DOMINIO } from "../constants/user.constants.js";
+import { VALIDAR_LOGIN } from "../constants/user.constants.js";
 const domainEmailValidator = (value, helpers) => {
-    const isValid = VALIDAR_DOMINIO.some((domain) => value.endsWith(domain));
+    const isValid = VALIDAR_LOGIN.some((domain) => value.endsWith(domain));
     if (!isValid) {
-        return helpers.message(`El correo electrónico debe finalizar en: ${VALIDAR_DOMINIO.join(", ")}`);
+        return helpers.message(`El correo electrónico debe finalizar en: ${VALIDAR_LOGIN.join(", ")}`);
     }
     return value;
 };

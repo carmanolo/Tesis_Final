@@ -20,9 +20,7 @@ export async function createCompromiso(req, res) {
         if (result.error)
             return handleErrorClient(res, 400, "faltan parametros", result.error.message);
         const { descripcion_compromiso, fecha_compromiso, monto_total, carreraId: bodyCarreraId, id_carrera } = req.body;
-        // Solo un administrador puede elegir la carrera; el resto usa la suya
         let targetCarreraId = admin ? (bodyCarreraId || id_carrera || userCarreraId) : userCarreraId;
-        // Si el token no trae carrera, se busca la del propio usuario
         if (!targetCarreraId && id) {
             const userRepo = AppDataSource.getRepository(UserEntity);
             const user = await userRepo.findOne({ where: { id } });
@@ -30,7 +28,6 @@ export async function createCompromiso(req, res) {
                 targetCarreraId = user.carreraId;
             }
         }
-        // Solo un administrador sin carrera asignada toma la primera carrera registrada
         if (!targetCarreraId && admin) {
             const carreraRepo = AppDataSource.getRepository(CarreraEntity);
             const primerCarrera = await carreraRepo.findOne({ where: {} });
@@ -54,7 +51,6 @@ export async function getCompromisos(req, res) {
     try {
         const { carreraId, rol, role } = req.user || {};
         const userRole = rol || role;
-        // Solo un administrador puede consultar otra carrera por query
         const queryCarreraId = isAdminRole(userRole) && req.query.carreraId ? Number(req.query.carreraId) : carreraId;
         const compromisos = await getCompromisosSer(queryCarreraId, userRole);
         if (!compromisos)
@@ -160,7 +156,7 @@ export async function asignarAporte(req, res) {
         const { data, error: errSer, creada } = await asignarAporteSer(Number(id_compromiso), Number(aporteId), Number(monto_asignado));
         if (errSer)
             return handleErrorClient(res, 400, errSer);
-        // Se devuelve el saldo actualizado: cada aporte asignado hace bajar lo que falta por financiar
+        // Se devuelve el saldo actualizado
         const actualizado = await getCompromisoSer(Number(id_compromiso), carreraId, userRole);
         return handleSuccess(res, creada ? 201 : 200, "Aporte asignado al compromiso", {
             asignacion: data,
@@ -240,13 +236,23 @@ export async function descargarSolicitudExcel(req, res) {
         return handleErrorServer(res, 500, "Error al generar la solicitud Excel", error.message);
     }
 }
-//esto es para procesar la lista de compromisos al colocar
+//Esto es para procesar la lista de compromisos para el selector de resplados
 export async function getCompromisoList(req, res) {
     const DEFAULT_ARRAY = [];
     try {
-        const { carreraId, rol, role } = req.user || {};
+        let { carreraId, rol, role, id, email } = req.user || {};
         const userRole = rol || role;
-        const compromisos = await obtenerListaCompromiso(carreraId, userRole);
+        if (!carreraId && (id || email)) {
+            const userRepo = AppDataSource.getRepository(UserEntity);
+            const user = await userRepo.findOne({ where: id ? { id } : { email } });
+            if (user?.carreraId) {
+                carreraId = user.carreraId;
+            }
+        }
+        const queryCarreraId = isAdminRole(userRole) && req.query.carreraId
+            ? Number(req.query.carreraId)
+            : carreraId;
+        const compromisos = await obtenerListaCompromiso(queryCarreraId, userRole);
         const compromisoList = processCompromisos(compromisos);
         return handleSuccess(res, 200, "Lista de compromisos obtenida exitosamente", compromisoList);
     }
