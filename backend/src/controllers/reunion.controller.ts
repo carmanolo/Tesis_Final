@@ -1,19 +1,9 @@
 import { Request, Response } from "express";
-import path from "path";
-import fs from "fs";
-import {
-    getReunionSer,
-    getReunionesSer,
-    createReunionSer,
-    patchReunionSer,
-    deleteReunionSer,
-    subirActaSer,
-    obtenerActaSer
-} from "../services/reunion.service.js";
+import { getReunionSer, getReunionesSer, createReunionSer, patchReunionSer, deleteReunionSer} from "../services/reunion.service.js";
 import { createValidation, integrityValidation, updateValidation } from "../validations/reunion.validations.js";
 import { idValidation } from "../validations/modules/id.validation.js";
 import { handleErrorClient, handleErrorServer, handleSuccess } from "../handlers/responseHandlers.js";
-import { REUNION_NO_ENCONTRADA, ACTA_NO_PROPORCIONADA } from "../constants/reunion.constants.js";
+import { REUNION_NO_ENCONTRADA } from "../constants/reunion.constants.js";
 import { SHOW_ERRORS } from "../constants/ajustes.constants.js";
 import { AppDataSource } from "../config/configDb.js";
 import UserEntity from "../entity/user.entity.js";
@@ -103,27 +93,6 @@ export async function getReuniones(req: Request, res: Response): Promise<any> {
   }
 }
 
-export async function getReunionById(req: Request, res: Response): Promise<any> {
-  try {
-    const { carreraId, rol, role } = (req.user as any) || {};
-    const userRole = rol || role;
-    const { id_reunion } = req.params;
-
-    if (!id_reunion || isNaN(Number(id_reunion))) {
-      return handleErrorClient(res, 400, "el id de la reunión es inválido");
-    }
-
-    const reunion = await getReunionSer(Number(id_reunion), carreraId, userRole);
-
-    if (!reunion) {
-      return handleErrorClient(res, 404, "Reunión no encontrada");
-    }
-
-    return handleSuccess(res, 200, "Reunión encontrada", reunion);
-  } catch (error: any) {
-    return handleErrorServer(res, 500, "Error interno del servidor", error.message);
-  }
-}
 
 export async function patchReunionById(req: Request, res: Response): Promise<any> {
   try {
@@ -218,75 +187,3 @@ export async function deleteReunionById(req: Request, res: Response): Promise<an
   }
 }
 
-// ---------------------------------------------------------------------------
-// Acta (PDF / Word): subida (importación) y descarga
-// ---------------------------------------------------------------------------
-
-export async function subirActa(req: Request, res: Response): Promise<any> {
-  try {
-    const { carreraId, rol, role } = (req.user as any) || {};
-    const userRole = rol || role;
-    const { id_reunion } = req.params;
-
-    if (!id_reunion || isNaN(Number(id_reunion))) {
-      return handleErrorClient(res, 400, "el id de la reunión es inválido");
-    }
-
-    // Verificar permiso por carrera
-    const reunion = await getReunionSer(Number(id_reunion), carreraId, userRole);
-    if (!reunion) {
-      if (req.file?.path && fs.existsSync(req.file.path)) fs.unlinkSync(req.file.path);
-      return handleErrorClient(res, 404, "Reunión no encontrada");
-    }
-
-    if (!req.file) {
-      return handleErrorClient(res, 400, ACTA_NO_PROPORCIONADA);
-    }
-
-    const result = await subirActaSer(Number(id_reunion), req.file);
-
-    if (!result.data) {
-      return handleErrorClient(res, 400, result.message);
-    }
-
-    return handleSuccess(res, 200, result.message, result.data);
-  } catch (error: any) {
-    return handleErrorServer(res, 500, "Error interno del servidor", error.message);
-  }
-}
-
-export async function descargarActa(req: Request, res: Response): Promise<any> {
-  try {
-    const { carreraId, rol, role } = (req.user as any) || {};
-    const userRole = rol || role;
-    const { id_reunion } = req.params;
-
-    if (!id_reunion || isNaN(Number(id_reunion))) {
-      return handleErrorClient(res, 400, "el id de la reunión es inválido");
-    }
-
-    // Verificar pertenencia a carrera
-    const reunion = await getReunionSer(Number(id_reunion), carreraId, userRole);
-    if (!reunion) {
-      return handleErrorClient(res, 404, "Reunión no encontrada");
-    }
-
-    const result = await obtenerActaSer(Number(id_reunion));
-
-    if (!result.data) {
-      return handleErrorClient(res, 404, result.message);
-    }
-
-    const { ruta_archivo, nombre_original } = result.data;
-    const absolutePath = path.resolve(ruta_archivo);
-
-    return res.download(absolutePath, nombre_original, (err) => {
-      if (err && !res.headersSent) {
-        console.error("Error al descargar el acta", err);
-        handleErrorServer(res, 500, "Error al descargar el acta");
-      }
-    });
-  } catch (error: any) {
-    return handleErrorServer(res, 500, "Error interno del servidor", error.message);
-  }
-}
