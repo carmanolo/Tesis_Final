@@ -1,14 +1,19 @@
 import { AppDataSource } from "../config/configDb.js";
+import { In } from "typeorm";
 import CompromisoEntity from "../entity/compromiso.entity.js";
 import CompromisoAporteEntity from "../entity/compromisoAporte.entity.js";
 import AporteEntity from "../entity/aporte.entity.js";
 import CarreraEntity from "../entity/carrera.entity.js";
 import { isAdminRole } from "../utils/user.utils.js";
 import { formatearMonto } from "../utils/aporte.utils.js";
-import { calcularResumenCompromiso } from "../utils/compromiso.utils.js";
+import { calcularResumenCompromiso, hoyChile, aISO } from "../utils/compromiso.utils.js";
+import { DESCRIPCION_INGRESO, DESCRIPCION_COMPROMETIDO } from "../constants/aporte.constants.js";
 const repo = () => AppDataSource.getRepository(CompromisoEntity);
-const asignacionRepo = () => AppDataSource.getRepository(CompromisoAporteEntity);
 const sumaAsignada = (asignaciones) => asignaciones.reduce((suma, a) => suma + (Number(a.monto_asignado) || 0), 0);
+async function sincronizarDescripcionAporte(manager, aporteId) {
+    const asignaciones = await manager.count(CompromisoAporteEntity, { where: { aporteId } });
+    await manager.update(AporteEntity, { id_aporte: aporteId }, { descripcion_aporte: asignaciones > 0 ? DESCRIPCION_COMPROMETIDO : DESCRIPCION_INGRESO });
+}
 // Agrega el resumen de financiamiento y evita exponer el hash de la contraseña del creador
 function conResumen(c) {
     if (c?.creador)
@@ -41,7 +46,6 @@ export async function createCompromisoSer(descripcion_compromiso, fecha_compromi
         return { data: null, error: "Error interno al crear el Compromiso" };
     }
 }
-// Devuelve los compromisos de la carrera o todos si es administrador
 export async function getCompromisosSer(carreraId, role) {
     try {
         const whereCondition = {};
@@ -61,7 +65,7 @@ export async function getCompromisosSer(carreraId, role) {
         return null;
     }
 }
-// Devuelve el compromiso si pertenece a la carrera del usuario o si es administrador
+// Devuelve el compromiso si pertenece a la carrera del usuario
 export async function getCompromisoSer(id_compromiso, carreraId, role) {
     try {
         const whereCondition = { id_compromiso };
@@ -133,8 +137,10 @@ export async function deleteCompromisoSer(id_compromiso) {
             const asignaciones = (await manager.find(CompromisoAporteEntity, {
                 where: { compromisoId: id_compromiso },
             }));
-            // No se modifica aporte.monto al eliminar: el disponible se calcula dinámicamente
             const result = await manager.delete(CompromisoEntity, { id_compromiso });
+            for (const aporteId of new Set(asignaciones.map((a) => a.aporteId))) {
+                await sincronizarDescripcionAporte(manager, Number(aporteId));
+            }
             return { result, message: "Compromiso eliminado exitosamente" };
         });
     }
@@ -177,7 +183,7 @@ export async function asignarAporteSer(compromisoId, aporteId, montoAsignado) {
             if (aporte.tipo === "egreso") {
                 return { data: null, error: "Solo se pueden asignar aportes de tipo ingreso a compromisos" };
             }
-            // Lo disponible del aporte = monto original - suma de lo asignado en TODOS los compromisos (excepto este)
+            // Lo disponible del aporte = monto original - suma de lo asignado en TODOS los compromisos
             const todasLasAsignaciones = (await manager.find(CompromisoAporteEntity, {
                 where: { aporteId },
             }));
@@ -192,10 +198,26 @@ export async function asignarAporteSer(compromisoId, aporteId, montoAsignado) {
                     error: `El monto excede lo disponible del aporte (${formatearMonto(Math.max(disponibleAporte, 0))})`,
                 };
             }
-            // No se modifica aporte.monto: el disponible se calcula dinámicamente desde compromiso_aportes
+            const otras = todasLasAsignaciones.filter((a) => a.compromisoId !== compromisoId && (Number(a.monto_asignado) || 0) > 0);
+            if (otras.length > 0) {
+                const otrosCompromisos = (await manager.find(CompromisoEntity, {
+                    where: { id_compromiso: In(otras.map((a) => a.compromisoId)) },
+                }));
+                const hoy = hoyChile();
+                const vigente = otrosCompromisos.find((c) => aISO(c.fecha_compromiso) >= hoy);
+                if (vigente) {
+                    const [y, m, d] = aISO(vigente.fecha_compromiso).split("-");
+                    return {
+                        data: null,
+                        error: `Este aporte está comprometido con "${vigente.descripcion_compromiso}" hasta el ${d}/${m}/${y}`,
+                    };
+                }
+            }
+            // El monto asociado al aporte asignado se calcula dinámicamente desde compromiso_aportes
             const guardado = await manager.save(CompromisoAporteEntity, existente
                 ? { ...existente, monto_asignado: montoAsignado }
                 : { compromisoId, aporteId, monto_asignado: montoAsignado });
+            await sincronizarDescripcionAporte(manager, aporteId);
             return { data: guardado, error: null, creada: !existente };
         });
     }
@@ -212,8 +234,8 @@ export async function desasignarAporteSer(compromisoId, aporteId) {
             });
             if (!asignacion)
                 return { result: null, message: "Aporte no asignado a este compromiso" };
-            // No se modifica aporte.monto: el disponible se calcula dinámicamente desde compromiso_aportes
             const result = await manager.delete(CompromisoAporteEntity, { compromisoId, aporteId });
+            await sincronizarDescripcionAporte(manager, aporteId);
             return { result, message: "Aporte quitado del compromiso" };
         });
     }
@@ -256,8 +278,11 @@ export async function obtenerListaCompromiso(carreraId, role) {
     try {
         const compromisoRepository = AppDataSource.getRepository(CompromisoEntity);
         const whereCondition = {};
-        if (!isAdminRole(role) && carreraId) {
-            whereCondition.carreraId = carreraId;
+        if (carreraId) {
+            whereCondition.carreraId = Number(carreraId);
+        }
+        else if (!isAdminRole(role)) {
+            return [];
         }
         const compromisos = await compromisoRepository.find({
             where: Object.keys(whereCondition).length > 0 ? whereCondition : undefined,

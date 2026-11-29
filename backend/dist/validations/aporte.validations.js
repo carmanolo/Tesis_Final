@@ -9,15 +9,6 @@ function hoyEnChile() {
         day: "2-digit",
     }).format(new Date());
 }
-// Disponible por si se requiere impedir fechas pasadas; actualmente no se aplica a fecha_aporte
-export function fechaNoPasadaValidation(value, helpers) {
-    const original = String(helpers.original ?? value);
-    const fechaStr = original.slice(0, 10);
-    if (fechaStr < hoyEnChile()) {
-        return helpers.error("date.min");
-    }
-    return value;
-}
 export const integrityValidation = Joi.object({
     id_aporte: Joi.any().custom(idValidationFunction),
     descripcion_aporte: Joi.string().min(MIN_NOMBRE_APORTE).max(MAX_NOMBRE_APORTE).messages({
@@ -57,8 +48,9 @@ export const integrityValidation = Joi.object({
     "object.unknown": CAMPOS_ADICIONALES,
 });
 export const createValidation = Joi.object({
-    descripcion_aporte: Joi.any().required().messages({
-        "any.required": NOMBRE_OBLIGATORIO,
+    descripcion_aporte: Joi.any().when("tipo", {
+        is: "egreso",
+        then: Joi.required().messages({ "any.required": NOMBRE_OBLIGATORIO }),
     }),
     fecha_aporte: Joi.any().required().messages({
         "any.required": APORTE_OBLIGATORIO,

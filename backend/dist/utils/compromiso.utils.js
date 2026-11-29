@@ -197,8 +197,10 @@ export const processCompromisos = (compromisos) => {
     }
     const processedCompromisos = compromisos.map((compromiso) => {
         const id_compromiso = compromiso?.id_compromiso ?? "0";
-        const descripcion_compromiso = compromiso?.descripcion_compromiso || "Donar a la teletón";
+        const descripcion_compromiso = compromiso?.descripcion_compromiso || "Compromiso sin descripción";
         return `${id_compromiso}. ${descripcion_compromiso}`;
     });
     return processedCompromisos;
 };
+export const hoyChile = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago" }).format(new Date());
+export const aISO = (f) => (f instanceof Date ? f.toISOString() : String(f)).slice(0, 10);

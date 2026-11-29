@@ -10,7 +10,7 @@ export const AporteEntity = new EntitySchema({
         },
         descripcion_aporte: {
             type: String,
-            nullable: false
+            nullable: true
         },
         procedencia: {
             type: String,
@@ -20,7 +20,6 @@ export const AporteEntity = new EntitySchema({
             type: Number,
             nullable: false
         },
-        // Fecha elegida por el usuario al registrar el aporte
         fecha_aporte: {
             type: "date",
             nullable: false
