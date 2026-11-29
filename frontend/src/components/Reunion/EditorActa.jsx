@@ -17,7 +17,7 @@ function descargarBlob(blob, nombre) {
     document.body.appendChild(a);
     a.click();
     a.remove();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 const Btn = ({ onClick, activo, disabled, title, children }) => (
@@ -39,6 +39,7 @@ const Sep = () => <span className="w-px h-5 bg-base-content/20 mx-1" />;
 export const EditorActa = ({ reunion, onCerrar, onActualizado }) => {
     const [cargando, setCargando] = useState(true);
     const [dirty, setDirty] = useState(false);
+    const [sinGuardarEnBd, setSinGuardarEnBd] = useState(false);
     const [ocupado, setOcupado] = useState(null); 
     const [previewUrl, setPreviewUrl] = useState(null);
 
@@ -66,7 +67,9 @@ export const EditorActa = ({ reunion, onCerrar, onActualizado }) => {
             try {
                 const data = await getContenidoActaService(reunion.id_reunion);
                 if (cancelado) return;
-                editor.commands.setContent(data?.contenido || PLANTILLA_ACTA, { emitUpdate: false });
+                const tieneContenido = Boolean(data?.contenido && data.contenido.trim());
+                editor.commands.setContent(tieneContenido ? data.contenido : PLANTILLA_ACTA, { emitUpdate: false });
+                setSinGuardarEnBd(!tieneContenido);
                 setDirty(false);
             } catch (error) {
                 console.error(error);
@@ -94,6 +97,7 @@ export const EditorActa = ({ reunion, onCerrar, onActualizado }) => {
         try {
             await guardarContenidoActaService(reunion.id_reunion, editor.getHTML());
             setDirty(false);
+            setSinGuardarEnBd(false);
             if (typeof onActualizado === "function") await onActualizado();
             if (!silencioso) {
                 Swal.fire({
@@ -122,7 +126,7 @@ export const EditorActa = ({ reunion, onCerrar, onActualizado }) => {
     const verVistaPrevia = async () => {
         if (editor.isEmpty) return;
         try {
-            if (dirty) await guardar({ silencioso: true });
+            if (dirty || sinGuardarEnBd) await guardar({ silencioso: true });
             setOcupado("previa");
             const blob = await exportarActaService(reunion.id_reunion, "pdf");
             setPreviewUrl(URL.createObjectURL(blob));
@@ -137,7 +141,7 @@ export const EditorActa = ({ reunion, onCerrar, onActualizado }) => {
     const descargar = async (formato) => {
         if (editor.isEmpty) return;
         try {
-            if (dirty) await guardar({ silencioso: true });
+            if (dirty || sinGuardarEnBd) await guardar({ silencioso: true });
             setOcupado(formato);
             const blob = await exportarActaService(reunion.id_reunion, formato);
             descargarBlob(blob, `${nombreBase}.${formato}`);

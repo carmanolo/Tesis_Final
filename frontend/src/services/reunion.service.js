@@ -60,7 +60,13 @@ export async function exportarActaService(idReunion, formato = "pdf") {
         params: { formato },
         responseType: "blob",
     });
-    const contentType = response.headers["content-type"] || "application/octet-stream";
+    const fallbackType =
+        formato === "docx"
+            ? "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+            : "application/pdf";
+    const headerType = response.headers["content-type"];
+    const contentType =
+        headerType && !headerType.includes("octet-stream") ? headerType : fallbackType;
     return new Blob([response.data], { type: contentType });
 }
 
