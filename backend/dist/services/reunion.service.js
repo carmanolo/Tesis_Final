@@ -9,22 +9,23 @@ import { crearEventoReunion, actualizarEventoReunion, eliminarEventoReunion } fr
 import { getEmailsCarrera } from "../helpers/emailCarrera.helper.js";
 //Resuelve la ruta real del archivo de acta
 export function resolverRutaActa(rutaGuardada) {
+    const rutaNormalizada = rutaGuardada.replace(/\\/g, "/");
     // 1. Si la ruta guardada ya es absoluta y existe, usarla directamente
     if (path.isAbsolute(rutaGuardada) && fs.existsSync(rutaGuardada)) {
         return rutaGuardada;
     }
     // 2. Si es solo un nombre de archivo (ej: "acta_4_123.pdf"), buscarlo en ACTA_UPLOAD_DIR
-    const soloNombre = path.join(ACTA_UPLOAD_DIR, path.basename(rutaGuardada));
+    const soloNombre = path.join(ACTA_UPLOAD_DIR, path.posix.basename(rutaNormalizada));
     if (fs.existsSync(soloNombre)) {
         return soloNombre;
     }
     // 3. Intentar resolver la ruta relativa completa contra la raíz del proyecto
-    const desdeRaiz = path.resolve(ACTA_UPLOAD_DIR, "..", "..", rutaGuardada);
+    const desdeRaiz = path.resolve(ACTA_UPLOAD_DIR, "..", "..", rutaNormalizada);
     if (fs.existsSync(desdeRaiz)) {
         return desdeRaiz;
     }
     // 4. Último intento: resolver contra el cwd actual
-    const desdeCwd = path.resolve(rutaGuardada);
+    const desdeCwd = path.resolve(rutaNormalizada);
     if (fs.existsSync(desdeCwd)) {
         return desdeCwd;
     }

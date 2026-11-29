@@ -1,10 +1,12 @@
 import { Request, Response } from "express";
+import jwt from "jsonwebtoken";
 import User from "../entity/user.entity.js";
 import { createUserSer, getUsersSer, patchUserSer, deleteUserSer, getUserSer, enviarCorreoRegistroSer } from "../services/user.service.js";
 import { encryptPassword } from "../helpers/bcrypt.helper.js";
 import { AppDataSource } from "../config/configDb.js";
 import { createValidation, integrityValidation, updateValidation } from "../validations/user.validations.js"
 import { SHOW_ERRORS } from "../constants/ajustes.constants.js"
+import { SESSION_SECRET } from "../config/configEnv.js";
 import { idValidation } from "../validations/modules/id.validation.js";
 import { handleErrorClient, handleErrorServer, handleSuccess } from "../handlers/responseHandlers.js";
 import { USER_NO_ENCONTRADO, isRoleCEE } from "../constants/user.constants.js";
@@ -290,10 +292,11 @@ export async function deleteUserById(req: Request, res: Response): Promise<any> 
 export async function getProfile(req: Request, res: Response): Promise<any> {
   try {
     const userRepository = AppDataSource.getRepository(User as any);
-    const userEmail = req.user?.email; // Tipado gracias a tu archivo types/express.d.ts
+    const userId = req.user?.id;
+    const userEmail = req.user?.email;
 
     const user = await userRepository.findOne({ 
-      where: { email: userEmail },
+      where: userId ? { id: userId } : { email: userEmail },
       relations: { carreras: true } 
     });
 
@@ -326,20 +329,28 @@ export async function getProfile(req: Request, res: Response): Promise<any> {
 export async function updateProfile(req: Request, res: Response): Promise<any> {
   try {
     const userRepository = AppDataSource.getRepository(User as any);
+    const userId = req.user?.id;
     const userEmail = req.user?.email;
 
-    if (!req.body || !req.body.username) {
-      return handleErrorClient(res, 400, "El nombre de usuario es obligatorio");
+    if (!req.body || Object.keys(req.body).length === 0) {
+      return handleErrorClient(res, 400, "Debes enviar al menos un campo para actualizar");
     }
 
-    const { username } = req.body;
-    const { error } = integrityValidation.validate({ username });
+    const { username, email, password } = req.body;
+
+    // Validar solo los campos enviados
+    const camposAValidar: Record<string, any> = {};
+    if (username !== undefined) camposAValidar.username = username;
+    if (email !== undefined) camposAValidar.email = email;
+    if (password !== undefined) camposAValidar.password = password;
+
+    const { error } = integrityValidation.validate(camposAValidar);
     if (error) {
-      return handleErrorClient(res, 400, "Nombre de usuario inválido", error.message);
+      return handleErrorClient(res, 400, "Parámetros inválidos", error.message);
     }
 
     const user = await userRepository.findOne({
-      where: { email: userEmail },
+      where: userId ? { id: userId } : { email: userEmail },
       relations: { carreras: true }
     });
 
@@ -347,14 +358,43 @@ export async function updateProfile(req: Request, res: Response): Promise<any> {
       return handleErrorClient(res, 404, "Perfil no encontrado");
     }
 
-    // Verificar si el username ya está tomado por otro usuario
-    const existente = await userRepository.findOne({ where: { username } });
-    if (existente && existente.id !== user.id) {
-      return handleErrorClient(res, 400, "El nombre de usuario ya está en uso");
+    // Verificar unicidad de username
+    if (username && username.trim() !== user.username) {
+      const existente = await userRepository.findOne({ where: { username: username.trim() } });
+      if (existente && existente.id !== user.id) {
+        return handleErrorClient(res, 409, "El nombre de usuario ya está en uso");
+      }
+      user.username = username.trim();
     }
 
-    user.username = username.trim();
+    // Verificar unicidad de email
+    if (email && email.trim() !== user.email) {
+      const existenteEmail = await userRepository.findOne({ where: { email: email.trim() } });
+      if (existenteEmail && existenteEmail.id !== user.id) {
+        return handleErrorClient(res, 409, "El correo electrónico ya está en uso");
+      }
+      user.email = email.trim();
+    }
+
+    // Actualizar contraseña si se envió
+    if (password && typeof password === "string" && password.trim() !== "") {
+      user.password = await encryptPassword(password.trim());
+    }
+
     const updated = await userRepository.save(user);
+
+    const accessToken = jwt.sign(
+      {
+        id: updated.id,
+        carreraId: updated.carreraId,
+        username: updated.username,
+        email: updated.email,
+        role: updated.role,
+        rol: updated.role,
+      },
+      SESSION_SECRET,
+      { expiresIn: "1d" }
+    );
 
     const formattedUser = {
       id: updated.id,
@@ -369,6 +409,7 @@ export async function updateProfile(req: Request, res: Response): Promise<any> {
             sigla: updated.carreras.sigla,
           }
         : null,
+      accessToken,
     };
 
     return handleSuccess(res, 200, "Perfil actualizado con éxito", formattedUser);

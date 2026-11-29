@@ -118,7 +118,7 @@ export const DUMaterialCollapse = ({
                                         const esDevuelto = estadoLower === "devuelto";
                                         const esPendiente = estadoLower === "pendiente";
                                         const badgeClass = esDevuelto
-                                            ? "bg-base-200 text-base-content/70"
+                                            ? "bg-success/20 text-success-content font-bold"
                                             : esPendiente
                                             ? "bg-error/20 text-error font-bold"
                                             : "bg-warning/20 text-yellow-900";

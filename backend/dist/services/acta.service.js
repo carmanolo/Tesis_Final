@@ -1,12 +1,12 @@
 import fs from "fs";
 import path from "path";
 import sanitizeHtml from "sanitize-html";
-import puppeteer from "puppeteer";
 import HTMLtoDOCX from "@turbodocx/html-to-docx";
 import { AppDataSource } from "../config/configDb.js";
 import { ReunionEntity } from "../entity/reunion.entity.js";
-import { ACTA_UPLOAD_DIR, SANITIZE_OPTIONS, ESTILOS_PDF } from "../constants/reunion.constants.js";
+import { ACTA_UPLOAD_DIR, SANITIZE_OPTIONS } from "../constants/reunion.constants.js";
 import { resolverRutaActa } from "./reunion.service.js";
+import { generarActaPdfBuffer } from "../utils/actaPdf.utils.js";
 const repo = () => AppDataSource.getRepository(ReunionEntity);
 export function sanitizarContenido(html) {
     return sanitizeHtml(html || "", SANITIZE_OPTIONS);
@@ -33,58 +33,28 @@ function encabezadoHtml(reunion) {
         <hr />
     `;
 }
-function documentoHtml(reunion, contenido) {
-    return `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8" /><style>${ESTILOS_PDF}</style></head>
-        <body>${encabezadoHtml(reunion)}${contenido}</body></html>`;
-}
 // Generadores
 export async function generarActaPdf(reunion, contenido) {
-    const browser = await puppeteer.launch({
-        headless: true,
-        args: [
-            "--no-sandbox",
-            "--disable-setuid-sandbox",
-            "--disable-dev-shm-usage",
-            "--disable-gpu",
-            "--no-first-run",
-            "--no-zygote",
-            "--single-process",
-            "--disable-extensions",
-        ],
-    });
-    try {
-        const page = await browser.newPage();
-        await page.setJavaScriptEnabled(false);
-        await page.setContent(documentoHtml(reunion, contenido), { waitUntil: "load" });
-        const pdf = await page.pdf({
-            format: "A4",
-            printBackground: true,
-            margin: { top: "25mm", bottom: "25mm", left: "22mm", right: "22mm" },
-            displayHeaderFooter: true,
-            headerTemplate: "<span></span>",
-            footerTemplate: '<div style="font-size:9px;width:100%;text-align:center;color:#666"><span class="pageNumber"></span> / <span class="totalPages"></span></div>',
-        });
-        return Buffer.from(pdf);
-    }
-    finally {
-        await browser.close();
-    }
+    return generarActaPdfBuffer(reunion, contenido, fechaDDMMAAAA(reunion.fecha_reunion));
 }
 export async function generarActaDocx(reunion, contenido) {
     // html-to-docx respeta mejor estilos en línea que <style>
     const html = `<!DOCTYPE html><html><body>${encabezadoHtml(reunion)}${contenido}</body></html>`;
-    const out = await HTMLtoDOCX(html, null, {
+    const htmlToDocxFn = HTMLtoDOCX?.default || HTMLtoDOCX;
+    const out = await htmlToDocxFn(html, null, {
         table: { row: { cantSplit: true } },
         footer: true,
         pageNumber: true,
         font: "Times New Roman",
         fontSize: 24,
     });
-    // Según el entorno la librería devuelve Buffer, ArrayBuffer o Blob
+    // Según el entorno la librería devuelve Buffer, ArrayBuffer, Uint8Array o Blob
     if (Buffer.isBuffer(out))
         return out;
     if (out instanceof ArrayBuffer)
         return Buffer.from(out);
+    if (ArrayBuffer.isView(out))
+        return Buffer.from(out.buffer, out.byteOffset, out.byteLength);
     return Buffer.from(await out.arrayBuffer());
 }
 // Persistencia
