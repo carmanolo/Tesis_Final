@@ -1,4 +1,3 @@
-
 export const PUEDE_EDITAR_COMPROMISO = ["presidente cee", "vicepresidente cee", "tesorero cee", "secretario cee"];
 export const PUEDE_CREAR_OTRO_COMPROMISO = ["presidente cee", "tesorero cee"];
 export const COMPROMISO_DESCRIPCION_MIN = 5;

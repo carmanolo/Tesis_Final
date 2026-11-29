@@ -70,7 +70,7 @@ export const EditorActa = ({ reunion, onCerrar, onActualizado }) => {
                 setDirty(false);
             } catch (error) {
                 console.error(error);
-                Swal.fire({ icon: "error", title: "Error", text: "No se pudo cargar el acta" });
+                Swal.fire({ icon: "error", title: "Error", text: "No se pudo cargar el acta", timmer: 2000});
             } finally {
                 if (!cancelado) setCargando(false);
             }
@@ -111,6 +111,7 @@ export const EditorActa = ({ reunion, onCerrar, onActualizado }) => {
                 icon: "error",
                 title: "Error",
                 text: error?.response?.data?.message || "No se pudo guardar el borrador",
+                timmer: 2000
             });
             throw error;
         } finally {
@@ -179,6 +180,7 @@ export const EditorActa = ({ reunion, onCerrar, onActualizado }) => {
             Swal.fire({
                 icon: "error",
                 title: "Error",
+                showConfirmButton: false,
                 text: error?.response?.data?.message || "No se pudo finalizar el acta",
             });
         } finally {

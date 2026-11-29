@@ -7,10 +7,9 @@ const router = Router();
 
 router.use(authenticateJwt);
 
-const ROLES_GESTION_PRESTAMOS = ["administrador", "presidente cee", "vicepresidente cee", "secretario cee", "tesorero cee", "vocal cee"];
 
-router.post("/crear", authorizeRoles(...ROLES_GESTION_PRESTAMOS), createPrestamo);
-router.patch("/devolver/:id_prestamo", authorizeRoles(...ROLES_GESTION_PRESTAMOS), devolverPrestamo);
-router.delete("/eliminar/:id_prestamo", authorizeRoles(...ROLES_GESTION_PRESTAMOS), deletePrestamo);
+router.post("/crear", authorizeRoles("presidente cee", "vicepresidente cee", "secretario cee", "tesorero cee", "vocal cee"), createPrestamo);
+router.patch("/devolver/:id_prestamo", authorizeRoles("presidente cee", "vicepresidente cee", "secretario cee", "tesorero cee", "vocal cee"), devolverPrestamo);
+router.delete("/eliminar/:id_prestamo", authorizeRoles("presidente cee", "vicepresidente cee", "secretario cee", "tesorero cee", "vocal cee"), deletePrestamo);
 
 export default router;
