@@ -19,35 +19,6 @@ function fechaHoyChile(): string {
     return new Date().toLocaleDateString("en-CA", { timeZone: TZ });
 }
 
-export async function enviarRecordatoriosDeManana(): Promise<void> {
-    const reunionRepo = AppDataSource.getRepository(ReunionEntity as any);
-    const userRepo = AppDataSource.getRepository(UserEntity as any);
-
-    const reuniones: any[] = await reunionRepo.find({
-        where: { fecha_reunion: fechaDeManana() as any, recordatorio_enviado: false }
-    });
-
-    for (const reunion of reuniones) {
-        if (!reunion.carreraId) continue;
-
-        const estudiantes: any[] = await userRepo.find({
-            where: { carreraId: reunion.carreraId },
-            select: { id: true, email: true, username: true },
-        });
-
-        for (const est of estudiantes) {
-            await enviarCorreo(
-                est.email,
-                "Recordatorio: reunión mañana",
-                `Hola ${est.username}, mañana tienes una reunión: ${reunion.descripcion}`
-            );
-        }
-
-        reunion.recordatorio_enviado = true;
-        await reunionRepo.save(reunion);
-    }
-}
-
 //Revisa préstamos activos cuyo día de préstamo ya pasó (más de 1 día de préstamo transcurrido).
 export async function verificarPrestamosVencidos(): Promise<void> {
     try {
