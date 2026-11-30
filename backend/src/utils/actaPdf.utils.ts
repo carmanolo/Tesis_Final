@@ -1,5 +1,6 @@
 import PDFDocument from "pdfkit";
 
+//segmento de continuo de texto con banderas booleanas
 interface TextRun {
     text: string;
     bold: boolean;
@@ -51,8 +52,11 @@ function parseInlineRuns(html: string): TextRun[] {
         linkStack: [] as (string | undefined)[],
     };
 
+    //separar secuencialmente las etiquetas HTML del texto plano
     const tokenRegex = /(<\/?[a-z0-9]+(?:\s[^>]*)?>)|([^<]+)/gi;
     let match: RegExpExecArray | null;
+
+    //Extrae la dirección URL del atributo href
 
     while ((match = tokenRegex.exec(html)) !== null) {
         if (match[2] !== undefined) {
@@ -105,6 +109,7 @@ function parseInlineRuns(html: string): TextRun[] {
     return runs;
 }
 
+//Determina la fuente tipográfica a utilizar en PDFKit
 function fontForRun(run: TextRun): string {
     if (run.code) return "Courier";
     if (run.bold && run.italic) return "Times-BoldItalic";
@@ -112,7 +117,7 @@ function fontForRun(run: TextRun): string {
     if (run.italic) return "Times-Italic";
     return "Times-Roman";
 }
-
+ //  recorre cada fragmento para plasmarlo físicamente en el documento
 function renderRuns(
     doc: PDFKit.PDFDocument,
     runs: TextRun[],
@@ -152,6 +157,7 @@ function renderRuns(
             italic: options.forceItalic || run.italic,
         };
 
+        //aplica dinámicamente la fuente calculada a la instancia del documento 
         doc.font(fontForRun(effectiveRun));
         doc.fillColor(effectiveRun.link ? "#1d4ed8" : baseColor);
 
@@ -197,6 +203,7 @@ function renderTable(doc: PDFKit.PDFDocument, tableHtml: string) {
         for (let c = 0; c < row.length; c++) {
             const cell = row[c];
             doc.font(cell.isHeader ? "Times-Bold" : "Times-Roman");
+            // Mide la altura exacta que ocupará el texto según el ancho asignado a cada columna
             const h = doc.heightOfString(cell.text || " ", { width: colWidth - cellPad * 2 });
             rowHeight = Math.max(rowHeight, h + cellPad * 2);
         }
@@ -236,6 +243,7 @@ function renderTable(doc: PDFKit.PDFDocument, tableHtml: string) {
     doc.moveDown(0.6);
 }
 
+//Traductor html a pdfToolkit
 function renderHtmlBlocks(doc: PDFKit.PDFDocument, html: string) {
     const cleaned = (html || "").replace(/\r?\n/g, " ").trim();
     if (!cleaned) return;
