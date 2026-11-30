@@ -1,4 +1,4 @@
-import { formatearFechaDDMMAAAA } from "../../utils/calendar.utils.ts";
+import { formatearFechaDDMMAAAA } from "../../utils/calendar.utils";
 
 export const DUMaterialCollapse = ({
     material,

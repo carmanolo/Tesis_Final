@@ -5,7 +5,7 @@ import { usePatchMaterial } from "../hooks/materiales/usePatchMaterial.jsx";
 import { useDeleteMateriales } from "../hooks/materiales/useDeleteMaterial.jsx";
 import { useGetMateriales } from "../hooks/materiales/useGetMaterial.jsx";
 import { DUPageBrowser } from "../components/daisyUI/DUPageBrowser.jsx";
-import { DUMaterialList } from "../components/daisyUI/DUMaterialCollapse.jsx";
+import { DUMaterialList } from "../components/Material/DUMaterialCollapse.jsx";
 import { ModalMaterial } from "../components/Material/ModalMaterial.jsx";
 import { ModalPrestarMaterial } from "../components/Material/ModalPrestarMaterial.jsx";
 import { usePrestamo } from "../hooks/materiales/usePrestamo.jsx";

@@ -17,10 +17,6 @@ respaldos y Transparencia: Muro de comunicados y noticias por carrera con soport
 
 Distribución de proyecto:
 
-# Nota
-
-REPOSITORIO EXCLUSIVO PARA TESIS
-
 # Backend
 
 Backend de la aplicación desarrollado con Node.js, TypeScript, Express y TypeORM.
